@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Genetyka Klasyczna — Baza Wiedzy</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Onest:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <svg style="position:absolute; width:0; height:0;" aria-hidden="true">
+        <defs>
+            <filter id="apple-glass-warp">
+                <feTurbulence type="fractalNoise" baseFrequency="0.015 0.022" numOctaves="3" seed="7" result="warpNoise" />
+                <feDisplacementMap in="SourceGraphic" in2="warpNoise" scale="14" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+        </defs>
+    </svg>
+
+    <div class="liquid-canvas">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+    </div>
+
+    <header>
+        <nav class="nav-capsule glass-panel">
+            <div class="glass-refraction-overlay"></div>
+            <a href="index.html" class="brand">
+                <span class="brand-icon"></span>
+                Genetyka Klasyczna
+            </a>
+
+            <ul class="nav-links">
+                <li><a href="index.html">Strona główna</a></li>
+                <li><a href="quiz-wpisywany.html">Quiz Wpisz</a></li>
+                <li><a href="quiz-abcd.html">Quiz ABCD</a></li>
+            </ul>
+
+            <a href="tabelka.html" class="nav-btn active-pill">Baza Wiedzy</a>
+        </nav>
+    </header>
+
+    <main class="page-container">
+        <div class="table-shell glass-panel">
+            <div class="glass-refraction-overlay"></div>
+            <div class="table-top-bar">
+                <h2 class="section-heading">Baza Pojęć — Genetyka Klasyczna</h2>
+                <div class="search-wrapper">
+                    <input type="text" id="table-search-input" class="search-input" placeholder="Szukaj pojęcia lub definicji..." autocomplete="off" oninput="filterTable()">
+                    <button type="button" id="clear-search-btn" class="clear-btn" onclick="clearSearch()">&#10005;</button>
+                </div>
+            </div>
+
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 34%;">Pojęcie</th>
+                            <th style="width: 66%;">Definicja / Wyjaśnienie</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script src="historyData.js"></script>
+    <script>
+        function buildTable(list = historyData) {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = list.map((w, idx) => `
+                <tr id="row-word-${idx}">
+                    <td><strong>${w.title}</strong></td>
+                    <td>${w.desc}</td>
+                </tr>
+            `).join('');
+        }
+
+        function filterTable() {
+            const input = document.getElementById('table-search-input');
+            const clearBtn = document.getElementById('clear-search-btn');
+            const q = input.value.trim().toLowerCase();
+            clearBtn.style.display = q.length > 0 ? 'block' : 'none';
+
+            if (!q) {
+                buildTable(historyData);
+                return;
+            }
+
+            const filtered = historyData.filter(w => {
+                const hay = [w.title, w.desc, ...(w.titleKeywords || []), ...(w.descKeywords || [])].join(' ').toLowerCase();
+                return hay.includes(q);
+            });
+            buildTable(filtered);
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('table-search-input');
+            input.value = '';
+            filterTable();
+            input.focus();
+        }
+
+        window.onload = function() {
+            if (typeof historyData !== 'undefined') buildTable();
+        };
+    </script>
+</body>
+</html>

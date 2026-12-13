@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Genetyka Klasyczna — Quiz Wpisz</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Onest:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <svg style="position:absolute; width:0; height:0;" aria-hidden="true">
+        <defs>
+            <filter id="apple-glass-warp">
+                <feTurbulence type="fractalNoise" baseFrequency="0.015 0.022" numOctaves="3" seed="7" result="warpNoise" />
+                <feDisplacementMap in="SourceGraphic" in2="warpNoise" scale="14" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+        </defs>
+    </svg>
+
+    <div class="liquid-canvas">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+    </div>
+
+    <header>
+        <nav class="nav-capsule glass-panel">
+            <div class="glass-refraction-overlay"></div>
+            <a href="index.html" class="brand">
+                <span class="brand-icon"></span>
+                Genetyka Klasyczna
+            </a>
+
+            <ul class="nav-links">
+                <li><a href="index.html">Strona główna</a></li>
+                <li><a href="quiz-wpisywany.html" class="active">Quiz Wpisz</a></li>
+                <li><a href="quiz-abcd.html">Quiz ABCD</a></li>
+            </ul>
+
+            <a href="tabelka.html" class="nav-btn">Baza Wiedzy</a>
+        </nav>
+    </header>
+
+    <main class="page-container">
+        <div class="quiz-box glass-panel" id="in-quiz-box"></div>
+    </main>
+
+    <script src="historyData.js"></script>
+    <script>
+        function stripPolishChars(str) {
+            const map = { 'ą':'a', 'ć':'c', 'ę':'e', 'ł':'l', 'ń':'n', 'ó':'o', 'ś':'s', 'ź':'z', 'ż':'z' };
+            return str.replace(/[ąćęłńóśźż]/g, m => map[m] || m);
+        }
+
+        function normalizeStr(str) {
+            return stripPolishChars(str.toLowerCase().trim())
+                .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, "")
+                .replace(/\s+/g, " ");
+        }
+
+        let inPool = [], inQueue = [], inCurrent = {}, inScore = 0, inQNum = 0, inSkipped = 0, inHistory = [], inChecked = false, inLastScore = 0;
+
+        function renderInputQuizTemplate() {
+            document.getElementById('in-quiz-box').innerHTML = `
+                <div class="glass-refraction-overlay"></div>
+                <button class="quiz-reset-btn" onclick="startInputQuiz()" title="Resetuj quiz">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path>
+                    </svg>
+                </button>
+                <h2 class="quiz-title">Quiz: Wpisz pojęcie biologiczne</h2>
+                <div class="stats-grid">
+                    <div class="stat-card"><div class="stat-label">Ostatnie pytanie</div><div class="stat-value" id="in-last-val">0%</div></div>
+                    <div class="stat-card"><div class="stat-label">Średnia celność</div><div class="stat-value" id="in-avg-val">0%</div></div>
+                </div>
+                <div class="counter" id="in-progress"></div>
+                <div class="translation-box">
+                    <div class="translation-label">Definicja / Opis zjawiska</div>
+                    <div class="translation-value" id="in-word-desc">-</div>
+                </div>
+                <div class="input-group">
+                    <input type="text" id="input-answer" class="quiz-input" placeholder="Wpisz nazwę pojęcia z genetyki..." autocomplete="off">
+                </div>
+                <div class="action-row">
+                    <button class="btn-q btn-q-check" id="in-check-btn" onclick="checkInputAnswer()">Sprawdź</button>
+                    <button class="btn-q btn-q-next" id="in-next-btn" onclick="nextInputQuestion()" style="display:none;">Następne pytanie</button>
+                    <button class="btn-q btn-q-skip" id="in-skip-btn" onclick="skipInputQuestion()">Pomiń</button>
+                    <button class="btn-q btn-q-end" id="in-end-btn" onclick="showInputSummary()">Zakończ</button>
+                </div>
+                <div class="feedback" id="in-feedback"></div>
+            `;
+        }
+
+        function startInputQuiz(customPool = null) {
+            renderInputQuizTemplate();
+            inPool = customPool ? [...customPool] : [...historyData];
+            inQueue = [...inPool].sort(() => Math.random() - 0.5);
+            inScore = 0; inQNum = 0; inSkipped = 0; inHistory = []; inChecked = false; inLastScore = 0;
+            nextInputQuestion();
+        }
+
+        function updateInputStats() {
+            const lastEl = document.getElementById('in-last-val');
+            const avgEl = document.getElementById('in-avg-val');
+            if (!lastEl) return;
+            lastEl.innerText = `${inLastScore}%`;
+            lastEl.style.color = inLastScore >= 50 ? '#76d275' : '#ff6b68';
+            const avg = inHistory.length ? Math.round(inScore / inHistory.length) : 0;
+            avgEl.innerText = `${avg}%`;
+            avgEl.style.color = avg >= 50 ? '#76d275' : 'var(--accent-primary-soft)';
+        }
+
+        function nextInputQuestion() {
+            if (!inQueue.length) { showInputSummary(); return; }
+            inChecked = false;
+            inQNum++;
+            inCurrent = inQueue.pop();
+            const inp = document.getElementById('input-answer');
+            inp.value = ''; inp.disabled = false; inp.style.borderColor = 'rgba(255,255,255,0.16)';
+            document.getElementById('in-feedback').innerHTML = '';
+            document.getElementById('in-check-btn').style.display = 'inline-block';
+            document.getElementById('in-skip-btn').style.display = 'inline-block';
+            document.getElementById('in-next-btn').style.display = 'none';
+            document.getElementById('in-word-desc').innerText = inCurrent.desc;
+            document.getElementById('in-progress').innerText = `Pytanie: ${inQNum} / ${inPool.length} • Pominięto: ${inSkipped}`;
+            updateInputStats();
+            inp.focus();
+        }
+
+        function checkInputAnswer() {
+            if (inChecked) return;
+            const inp = document.getElementById('input-answer');
+            const val = inp.value.trim();
+            const fb = document.getElementById('in-feedback');
+            if (!val) { fb.innerHTML = "<span class='incorrect'>Wpisz odpowiedź!</span>"; return; }
+
+            inChecked = true;
+            inp.disabled = true;
+            const cleanUser = normalizeStr(val);
+            const variants = inCurrent.title.split('/').map(s => normalizeStr(s));
+            const keywordVariants = (inCurrent.titleKeywords || []).map(k => normalizeStr(k));
+            const cleanTarget = normalizeStr(inCurrent.title);
+            const cleanOpt = normalizeStr(inCurrent.title.replace(/\(.*?\)/g, ''));
+            const ok = (
+                cleanUser === cleanTarget ||
+                (cleanOpt && cleanUser === cleanOpt) ||
+                variants.includes(cleanUser) ||
+                keywordVariants.includes(cleanUser)
+            );
+
+            inLastScore = ok ? 100 : 0;
+            inScore += inLastScore;
+            inp.style.borderColor = ok ? '#76d275' : '#ff6b68';
+            fb.innerHTML = ok
+                ? `<span class='correct'>Dobrze! 🧬</span>`
+                : `<span class='incorrect'>Źle! Poprawnie: <strong>${inCurrent.title}</strong></span>`;
+
+            inHistory.push({ item: inCurrent, userAnswer: val, ok, skipped: false });
+            updateInputStats();
+            document.getElementById('in-check-btn').style.display = 'none';
+            document.getElementById('in-skip-btn').style.display = 'none';
+            document.getElementById('in-next-btn').style.display = 'inline-block';
+        }
+
+        function skipInputQuestion() {
+            if (inChecked) return;
+            inChecked = true; inSkipped++; inLastScore = 0;
+            const inp = document.getElementById('input-answer');
+            inp.disabled = true;
+            document.getElementById('in-feedback').innerHTML = `<span class='skipped-text'>Pominięto. Prawidłowo: <strong style="color:var(--accent-primary-soft)">${inCurrent.title}</strong></span>`;
+            inHistory.push({ item: inCurrent, userAnswer: '(Pominięto)', ok: false, skipped: true });
+            updateInputStats();
+            document.getElementById('in-check-btn').style.display = 'none';
+            document.getElementById('in-skip-btn').style.display = 'none';
+            document.getElementById('in-next-btn').style.display = 'inline-block';
+        }
+
+        function showInputSummary() {
+            const wrong = inHistory.filter(h => !h.ok).map(h => h.item);
+            window._inWrong = wrong;
+            const avg = inHistory.length ? Math.round(inScore / inHistory.length) : 0;
+            const rows = inHistory.map((h, i) => `
+                <div class="summary-item ${h.ok ? 'perfect' : 'failed'}">
+                    <div>
+                        <div style="font-weight:700;">${i + 1}. ${h.item.desc}</div>
+                        <div style="font-size:13px; color:#b3aca4; margin-top:3px;">Twoja odp: <em>${h.userAnswer}</em> → <span class="correct">${h.item.title}</span></div>
+                    </div>
+                    <div style="font-weight:700; color:${h.ok ? '#76d275' : '#ff6b68'}">${h.ok ? '100%' : '0%'}</div>
+                </div>
+            `).join('');
+
+            document.getElementById('in-quiz-box').innerHTML = `
+                <div class="glass-refraction-overlay"></div>
+                <h2 class="quiz-title">Podsumowanie Quizu 🧬</h2>
+                <div style="font-size:18px; color:var(--accent-primary-soft); font-weight:700; margin-bottom:14px;">Średni wynik: ${avg}%</div>
+                <div class="summary-list">${rows || '<p style="text-align:center;color:#888;">Brak odpowiedzi</p>'}</div>
+                <div class="action-row" style="margin-top:20px;">
+                    <button class="btn-q btn-q-check" onclick="startInputQuiz()">Zagraj ponownie</button>
+                    ${wrong.length ? `<button class="btn-q btn-q-next" onclick="startInputQuiz(window._inWrong)">Powtórz błędne (${wrong.length})</button>` : ''}
+                </div>
+            `;
+        }
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+                if (!inChecked) checkInputAnswer();
+                else nextInputQuestion();
+            }
+        });
+
+        window.onload = function() {
+            if (typeof historyData !== 'undefined') startInputQuiz();
+        };
+    </script>
+</body>
+</html>

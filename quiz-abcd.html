@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Genetyka Klasyczna — Quiz ABCD</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Onest:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <svg style="position:absolute; width:0; height:0;" aria-hidden="true">
+        <defs>
+            <filter id="apple-glass-warp">
+                <feTurbulence type="fractalNoise" baseFrequency="0.015 0.022" numOctaves="3" seed="7" result="warpNoise" />
+                <feDisplacementMap in="SourceGraphic" in2="warpNoise" scale="14" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+        </defs>
+    </svg>
+
+    <div class="liquid-canvas">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+    </div>
+
+    <header>
+        <nav class="nav-capsule glass-panel">
+            <div class="glass-refraction-overlay"></div>
+            <a href="index.html" class="brand">
+                <span class="brand-icon"></span>
+                Genetyka Klasyczna
+            </a>
+
+            <ul class="nav-links">
+                <li><a href="index.html">Strona główna</a></li>
+                <li><a href="quiz-wpisywany.html">Quiz Wpisz</a></li>
+                <li><a href="quiz-abcd.html" class="active">Quiz ABCD</a></li>
+            </ul>
+
+            <a href="tabelka.html" class="nav-btn">Baza Wiedzy</a>
+        </nav>
+    </header>
+
+    <main class="page-container">
+        <div class="quiz-box glass-panel" id="abcd-quiz-box"></div>
+    </main>
+
+    <script src="historyData.js"></script>
+    <script>
+        let abPool = [], abQueue = [], abCurrent = {}, abScore = 0, abQNum = 0, abSkipped = 0, abHistory = [];
+
+        function renderAbcdTemplate() {
+            document.getElementById('abcd-quiz-box').innerHTML = `
+                <div class="glass-refraction-overlay"></div>
+                <button class="quiz-reset-btn" onclick="startAbcdQuiz()" title="Resetuj">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path>
+                    </svg>
+                </button>
+                <h2 class="quiz-title">Quiz: Wybierz pojęcie biologiczne</h2>
+                <div class="counter" id="ab-stats"></div>
+                <div class="translation-box">
+                    <div class="translation-label">Definicja / Opis zjawiska</div>
+                    <div class="translation-value" id="ab-word-desc">-</div>
+                </div>
+                <div class="options-grid" id="ab-options"></div>
+                <div class="action-row">
+                    <button class="btn-q btn-q-skip" id="ab-skip-btn" onclick="skipAbcd()">Pomiń</button>
+                    <button class="btn-q btn-q-end" id="ab-end-btn" onclick="showAbcdSummary()">Zakończ</button>
+                    <button class="btn-q btn-q-next" id="ab-next-btn" onclick="nextAbcdQuestion()" style="display:none;">Następne pytanie</button>
+                </div>
+                <div class="feedback" id="ab-feedback"></div>
+            `;
+        }
+
+        function startAbcdQuiz(customPool = null) {
+            renderAbcdTemplate();
+            abPool = customPool ? [...customPool] : [...historyData];
+            abQueue = [...abPool].sort(() => Math.random() - 0.5);
+            abScore = 0; abQNum = 0; abSkipped = 0; abHistory = [];
+            nextAbcdQuestion();
+        }
+
+        function nextAbcdQuestion() {
+            if (!abQueue.length) { showAbcdSummary(); return; }
+            abQNum++;
+            abCurrent = abQueue.pop();
+            document.getElementById('ab-feedback').innerHTML = '';
+            document.getElementById('ab-next-btn').style.display = 'none';
+            document.getElementById('ab-skip-btn').style.display = 'inline-block';
+            document.getElementById('ab-word-desc').innerText = abCurrent.desc;
+            document.getElementById('ab-stats').innerText = `Poprawne: ${abScore} / ${abHistory.length} • Pytanie: ${abQNum} / ${abPool.length}`;
+
+            const others = historyData.filter(w => w.id !== abCurrent.id).sort(() => Math.random() - 0.5);
+            const opts = [
+                { text: abCurrent.title, ok: true },
+                { text: others[0].title, ok: false },
+                { text: others[1].title, ok: false }
+            ].sort(() => Math.random() - 0.5);
+
+            const grid = document.getElementById('ab-options');
+            grid.innerHTML = '';
+            opts.forEach(o => {
+                const b = document.createElement('button');
+                b.className = 'option-btn';
+                b.innerText = o.text;
+                b.onclick = () => pickAbcd(b, o.ok);
+                grid.appendChild(b);
+            });
+        }
+
+        function pickAbcd(btn, ok) {
+            document.querySelectorAll('#ab-options .option-btn').forEach(b => {
+                b.disabled = true;
+                if (b.innerText === abCurrent.title) b.classList.add('correct-ans');
+            });
+            if (ok) {
+                abScore++;
+                document.getElementById('ab-feedback').innerHTML = "<span class='correct'>Dobrze! 🧬</span>";
+            } else {
+                btn.classList.add('wrong-ans');
+                document.getElementById('ab-feedback').innerHTML = `<span class='incorrect'>Źle! Poprawnie: <strong>${abCurrent.title}</strong></span>`;
+            }
+            abHistory.push({ item: abCurrent, userAnswer: btn.innerText, ok });
+            document.getElementById('ab-stats').innerText = `Poprawne: ${abScore} / ${abHistory.length} • Pytanie: ${abQNum} / ${abPool.length}`;
+            document.getElementById('ab-skip-btn').style.display = 'none';
+            document.getElementById('ab-next-btn').style.display = 'inline-block';
+        }
+
+        function skipAbcd() {
+            abSkipped++;
+            document.querySelectorAll('#ab-options .option-btn').forEach(b => {
+                b.disabled = true;
+                if (b.innerText === abCurrent.title) b.classList.add('correct-ans');
+            });
+            abHistory.push({ item: abCurrent, userAnswer: '(Pominięto)', ok: false });
+            document.getElementById('ab-feedback').innerHTML = "<span class='skipped-text'>Pominięto pytanie.</span>";
+            document.getElementById('ab-skip-btn').style.display = 'none';
+            document.getElementById('ab-next-btn').style.display = 'inline-block';
+        }
+
+        function showAbcdSummary() {
+            const wrong = abHistory.filter(h => !h.ok).map(h => h.item);
+            window._abWrong = wrong;
+            const pct = abHistory.length ? Math.round((abScore / abHistory.length) * 100) : 0;
+            const rows = abHistory.map((h, i) => `
+                <div class="summary-item ${h.ok ? 'perfect' : 'failed'}">
+                    <div>
+                        <div style="font-weight:700;">${i + 1}. ${h.item.desc}</div>
+                        <div style="font-size:13px; color:#b3aca4; margin-top:3px;">Wybór: <em>${h.userAnswer}</em> → <span class="correct">${h.item.title}</span></div>
+                    </div>
+                    <div style="font-weight:700; color:${h.ok ? '#76d275' : '#ff6b68'}">${h.ok ? '1/1' : '0/1'}</div>
+                </div>
+            `).join('');
+
+            document.getElementById('abcd-quiz-box').innerHTML = `
+                <div class="glass-refraction-overlay"></div>
+                <h2 class="quiz-title">Koniec Quizu ABCD 🧬</h2>
+                <div style="font-size:18px; color:var(--accent-primary-soft); font-weight:700; margin-bottom:14px;">Wynik: ${abScore} / ${abHistory.length} (${pct}%)</div>
+                <div class="summary-list">${rows || '<p style="text-align:center;color:#888;">Brak odpowiedzi</p>'}</div>
+                <div class="action-row" style="margin-top:20px;">
+                    <button class="btn-q btn-q-check" onclick="startAbcdQuiz()">Zagraj ponownie</button>
+                    ${wrong.length ? `<button class="btn-q btn-q-next" onclick="startAbcdQuiz(window._abWrong)">Powtórz błędne (${wrong.length})</button>` : ''}
+                </div>
+            `;
+        }
+
+        window.onload = function() {
+            if (typeof historyData !== 'undefined') startAbcdQuiz();
+        };
+    </script>
+</body>
+</html>
